@@ -12,6 +12,10 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 
 let currentUser = null;
+let unsubscribeNotes = null;
+let unsubscribeGoals = null;
+let activeEditNoteId = null;
+let activeEditGoalId = null;
 
 // LocalStorage からの安全なデータ読込
 let notes = [];
@@ -69,6 +73,14 @@ onAuthStateChanged(auth, async (user) => {
     loadNotesFromFirebase();
     loadGoalsFromFirebase();
   } else {
+    if (unsubscribeNotes) {
+      unsubscribeNotes();
+      unsubscribeNotes = null;
+    }
+    if (unsubscribeGoals) {
+      unsubscribeGoals();
+      unsubscribeGoals = null;
+    }
     if (authContainer) authContainer.style.display = "block";
     if (appEl) appEl.style.display = "none";
     displayNotes();
@@ -226,8 +238,12 @@ function saveGoals(goalId = null, action = 'update') {
 // Firebase から読込
 function loadNotesFromFirebase() {
   if (!currentUser || !db) return;
+  if (unsubscribeNotes) {
+    unsubscribeNotes();
+    unsubscribeNotes = null;
+  }
   const notesRef = ref(db, `users/${currentUser.uid}/notes`);
-  onValue(notesRef, (snap) => {
+  unsubscribeNotes = onValue(notesRef, (snap) => {
     const data = snap.val();
     notes = [];
     if (data) {
@@ -257,8 +273,12 @@ function loadNotesFromFirebase() {
 
 function loadGoalsFromFirebase() {
   if (!currentUser || !db) return;
+  if (unsubscribeGoals) {
+    unsubscribeGoals();
+    unsubscribeGoals = null;
+  }
   const goalsRef = ref(db, `users/${currentUser.uid}/goals`);
-  onValue(goalsRef, (snap) => {
+  unsubscribeGoals = onValue(goalsRef, (snap) => {
     const data = snap.val();
     goals = [];
     if (data) {
@@ -707,8 +727,8 @@ function displayNotes(filterImportant = false, customNotes = null, sortOption = 
     innerHTML += `
       ${note.reminder?.enabled 
         ? `<p><em>⏰ ${new Date(note.reminder.timestamp).toLocaleString()} ${note.reminder.repeat==='daily' ? '(毎日)' 
-            : note.reminder.repeat==='weekly' ? '(' + (note.reminder.weekdays || []).map(d=>['月','火','水','木','金','土','日'][d]).join(',') + '曜日)' 
-            : ''} ${note.reminder.triggered ? '✔️通知済' : ''}</em></p>` 
+            : note.reminder.repeat==='weekly' ? '(' + (note.reminder.weekdays || []).map(d=>['日','月','火','水','木','金','土'][d]).join(',') + '曜日)' 
+            : ''}</em></p>` 
         : ''}
       <button onclick="toggleReminderTab('${note.id}')">リマインド設定</button>
       <div id="reminderTab${note.id}" class="reminder-tab" style="display:none; margin-top:5px;">
@@ -725,8 +745,8 @@ function displayNotes(filterImportant = false, customNotes = null, sortOption = 
           </select>
         </label>
         <div id="weekdaySelect${note.id}" style="display: ${note.reminder?.repeat === 'weekly' ? 'block' : 'none'}; margin-top:3px;">
-          ${[0,1,2,3,4,5,6].map(d => `
-            <label><input type="checkbox" onchange="toggleWeekday('${note.id}',${d})" ${note.reminder?.weekdays?.includes(d)?'checked':''}/> ${['月','火','水','木','金','土','日'][d]}</label>
+          ${[1, 2, 3, 4, 5, 6, 0].map(d => `
+            <label><input type="checkbox" onchange="toggleWeekday('${note.id}',${d})" ${note.reminder?.weekdays?.includes(d)?'checked':''}/> ${['日','月','火','水','木','金','土'][d]}</label>
           `).join('')}
         </div>
         <button onclick="saveReminder('${note.id}')">保存</button>
@@ -736,6 +756,12 @@ function displayNotes(filterImportant = false, customNotes = null, sortOption = 
 
     div.innerHTML = innerHTML;
     container.appendChild(div);
+
+    if (note.id === activeEditNoteId) {
+      createEditForm(note.id);
+      const form = document.getElementById(`editNoteForm${note.id}`);
+      if (form) form.style.display = "block";
+    }
   });
 
   updateProgress();
@@ -817,7 +843,48 @@ function updateProgress() {
 function toggleTextEdit(id) {
   const form = document.getElementById(`editNoteForm${id}`);
   if (!form) return;
-  form.style.display = form.style.display === "none" ? "block" : "none";
+  const isOpening = form.style.display === "none";
+  form.style.display = isOpening ? "block" : "none";
+
+  if (isOpening) {
+    activeEditNoteId = id;
+    const note = notes.find(n => n.id === id);
+    if (!note) return;
+    if (note.type === "normal") {
+      const editTitle = document.getElementById(`editTitle${id}`);
+      const editContent = document.getElementById(`editContent${id}`);
+      const editImageTitle = document.getElementById(`editImageTitle${id}`);
+      const editImageDesc = document.getElementById(`editImageDesc${id}`);
+      const editTags = document.getElementById(`editTags${id}`);
+      if (editTitle) editTitle.value = note.title || '';
+      if (editContent) editContent.value = note.content || '';
+      if (editImageTitle) editImageTitle.value = note.imageTitle || '';
+      if (editImageDesc) editImageDesc.value = note.imageDesc || '';
+      if (editTags) editTags.value = note.tags ? note.tags.join(',') : '';
+      const fileInput = document.getElementById(`editImageFile${id}`);
+      if (fileInput) fileInput.value = "";
+    } else if (note.type === "external") {
+      const editTitle = document.getElementById(`editExternalTitle${id}`);
+      const editComment = document.getElementById(`editExternalComment${id}`);
+      const editTags = document.getElementById(`editExternalTags${id}`);
+      if (editTitle) editTitle.value = note.title || '';
+      if (editComment) editComment.value = note.comment || '';
+      if (editTags) editTags.value = note.tags ? note.tags.join(',') : '';
+    } else if (note.type === "image") {
+      const editImageTitle = document.getElementById(`editImageTitle${id}`);
+      const editImageDesc = document.getElementById(`editImageDesc${id}`);
+      const editTags = document.getElementById(`editImageTags${id}`);
+      if (editImageTitle) editImageTitle.value = note.imageTitle || '';
+      if (editImageDesc) editImageDesc.value = note.imageDesc || '';
+      if (editTags) editTags.value = note.tags ? note.tags.join(',') : '';
+      const fileInput = document.getElementById(`editImageFile${id}`);
+      if (fileInput) fileInput.value = "";
+    }
+  } else {
+    if (activeEditNoteId === id) {
+      activeEditNoteId = null;
+    }
+  }
 }
 
 // 文字情報更新
@@ -853,11 +920,12 @@ function setReminder(id, datetimeStr) {
 
   const note = notes.find(n => n.id === id);
   if (note) {
-    note.reminder = {
-      enabled: true,
-      timestamp
-    };
-    saveNotes(id, 'update');
+    if (!note.reminder) {
+      note.reminder = { enabled: true, timestamp };
+    } else {
+      note.reminder.enabled = true;
+      note.reminder.timestamp = timestamp;
+    }
   }
 }
 
@@ -1004,6 +1072,13 @@ function cancelReminder(id) {
 }
 
 function saveReminder(id) {
+  const note = notes.find(n => n.id === id);
+  if (!note || !note.reminder || !note.reminder.timestamp) {
+    alert("日時を設定してください。");
+    return;
+  }
+  note.reminder.enabled = true;
+
   const tab = document.getElementById(`reminderTab${id}`);
   if (tab) tab.style.display = 'none';
   saveNotes(id, 'update');
@@ -1020,47 +1095,55 @@ function checkReminders() {
   const now = Date.now();
 
   notes.forEach((note) => {
-    if (!note.reminder?.enabled) return;
+    if (!note.reminder?.enabled || !note.reminder.timestamp) return;
 
-    const reminderTime = new Date(note.reminder.timestamp);
-    const currentTime = new Date();
+    if (now >= note.reminder.timestamp) {
+      const originalTimestamp = note.reminder.timestamp;
+      const reminderTime = new Date(originalTimestamp);
 
-    let notify = false;
-
-    if (note.reminder.repeat === 'daily') {
-      currentTime.setHours(reminderTime.getHours(), reminderTime.getMinutes(), 0, 0);
-      if (Math.abs(now - currentTime.getTime()) < 1000) notify = true;
-
-    } else if (note.reminder.repeat === 'weekly') {
-      const weekday = new Date().getDay();
-      if (note.reminder.weekdays?.includes(weekday)) {
-        currentTime.setHours(reminderTime.getHours(), reminderTime.getMinutes(), 0, 0);
-        if (Math.abs(now - currentTime.getTime()) < 1000) notify = true;
-      }
-
-    } else {
-      if (Math.abs(now - reminderTime.getTime()) < 1000) notify = true;
-    }
-
-    if (notify) {
-      alert(`リマインダー: ${note.title || note.imageTitle || '無題'}`);
-      playAlarm();
-
+      // 1. 次回予定時刻の更新（多重通知を防ぐため、通知前に同期的に状態変更する）
       if (note.reminder.repeat === 'daily') {
-        note.reminder.timestamp += 86400000;
+        let nextTime = originalTimestamp;
+        while (nextTime <= now) {
+          nextTime += 86400000;
+        }
+        note.reminder.timestamp = nextTime;
       } else if (note.reminder.repeat === 'weekly') {
-        const today = new Date().getDay();
-        const days = note.reminder.weekdays.map(d => (d - today + 7) % 7).filter(d => d > 0);
-        const nextInDays = Math.min(...days.length ? days : [7]);
-        const next = new Date();
-        next.setDate(next.getDate() + nextInDays);
-        next.setHours(reminderTime.getHours(), reminderTime.getMinutes(), 0, 0);
-        note.reminder.timestamp = next.getTime();
+        if (!note.reminder.weekdays || note.reminder.weekdays.length === 0) {
+          note.reminder.enabled = false;
+        } else {
+          const next = new Date(originalTimestamp);
+          next.setDate(next.getDate() + 1);
+          while (next.getTime() <= now || !note.reminder.weekdays.includes(next.getDay())) {
+            next.setDate(next.getDate() + 1);
+          }
+          note.reminder.timestamp = next.getTime();
+        }
       } else {
         note.reminder.enabled = false;
       }
 
+      // 即座に保存して状態変更を確定
       saveNotes(note.id, 'update');
+
+      // 2. アラーム音の再生
+      playAlarm();
+
+      // 3. HTML5 デスクトップ通知の送信
+      if (window.Notification && Notification.permission === "granted") {
+        try {
+          new Notification(`リマインダー: ${note.title || note.imageTitle || '無題'}`, {
+            body: note.content || note.imageDesc || note.comment || "",
+          });
+        } catch (e) {
+          console.error("Notification creation failed:", e);
+        }
+      }
+
+      // 4. アラートの表示（非同期にしてアラーム音が鳴り始めてからポップアップするようにする）
+      setTimeout(() => {
+        alert(`リマインダー: ${note.title || note.imageTitle || '無題'}`);
+      }, 50);
     }
   });
 }
@@ -1095,24 +1178,8 @@ function addGoal() {
 }
 
 function editGoal(goalId) {
-  const goalEl = document.getElementById(`goal-card-${goalId}`);
-  if (!goalEl) return;
-  const goal = goals.find(g => g.id === goalId);
-  if (!goal) return;
-
-  const subtasksText = goal.subtasks.map(st => st.text).join("、");
-
-  goalEl.innerHTML = `
-    <input type="text" id="editTitle${goalId}" value="${goal.title}" placeholder="タイトル">
-    <textarea id="editDesc${goalId}" class="text-input" placeholder="説明">${goal.description}</textarea>
-    <input type="date" id="editDeadline${goalId}" value="${goal.deadline}">
-    <input type="text" id="editSubtasks${goalId}" value="${subtasksText}" placeholder="サブタスクを、で区切る">
-    <button id="btnSaveGoal${goalId}">保存</button>
-    <button id="btnCancelGoal${goalId}">キャンセル</button>
-  `;
-
-  document.getElementById(`btnSaveGoal${goalId}`).addEventListener('click', () => saveGoalEdit(goalId));
-  document.getElementById(`btnCancelGoal${goalId}`).addEventListener('click', () => displayGoals());
+  activeEditGoalId = goalId;
+  displayGoals();
 }
 
 function saveGoalEdit(goalId) {
@@ -1130,6 +1197,7 @@ function saveGoalEdit(goalId) {
     return { text, done: existing ? existing.done : false };
   });
 
+  activeEditGoalId = null;
   saveGoals(goalId, 'update');
 }
 
@@ -1167,34 +1235,53 @@ function displayGoals() {
     div.id = `goal-card-${goal.id}`;
     div.className = "goal";
 
-    const total = goal.subtasks.length;
-    const done = goal.subtasks.filter(t => t.done).length;
-    const progress = total ? Math.round((done / total) * 100) : 0;
+    if (goal.id === activeEditGoalId) {
+      const subtasksText = goal.subtasks.map(st => st.text).join("、");
+      div.innerHTML = `
+        <input type="text" id="editTitle${goal.id}" value="${goal.title}" placeholder="タイトル">
+        <textarea id="editDesc${goal.id}" class="text-input" placeholder="説明">${goal.description}</textarea>
+        <input type="date" id="editDeadline${goal.id}" value="${goal.deadline}">
+        <input type="text" id="editSubtasks${goal.id}" value="${subtasksText}" placeholder="サブタスクを、で区切る">
+        <button id="btnSaveGoal${goal.id}">保存</button>
+        <button id="btnCancelGoal${goal.id}">キャンセル</button>
+      `;
+      container.appendChild(div);
+      
+      document.getElementById(`btnSaveGoal${goal.id}`).addEventListener('click', () => saveGoalEdit(goal.id));
+      document.getElementById(`btnCancelGoal${goal.id}`).addEventListener('click', () => {
+        activeEditGoalId = null;
+        displayGoals();
+      });
+    } else {
+      const total = goal.subtasks.length;
+      const done = goal.subtasks.filter(t => t.done).length;
+      const progress = total ? Math.round((done / total) * 100) : 0;
 
-    let daysLeft = "";
-    if (goal.deadline) {
-      const now = new Date();
-      const end = new Date(goal.deadline);
-      const diff = Math.ceil((end - now) / (1000 * 60 * 60 * 24));
-      daysLeft = isNaN(diff) ? "" : `<p>残り日数: ${diff >= 0 ? diff + "日" : "期限切れ"}</p>`;
+      let daysLeft = "";
+      if (goal.deadline) {
+        const now = new Date();
+        const end = new Date(goal.deadline);
+        const diff = Math.ceil((end - now) / (1000 * 60 * 60 * 24));
+        daysLeft = isNaN(diff) ? "" : `<p>残り日数: ${diff >= 0 ? diff + "日" : "期限切れ"}</p>`;
+      }
+
+      div.innerHTML = `
+        <h3>${goal.title}</h3>
+        <p>${goal.description}</p>
+        <p>締切: ${goal.deadline || "未設定"}</p>
+        ${daysLeft}
+        <div class="subtasks">
+          ${goal.subtasks.map((sub, subIndex) => `
+            <label><input type="checkbox" onchange="toggleSubtask('${goal.id}', ${subIndex})" ${sub.done ? "checked" : ""}/> ${sub.text}</label>
+          `).join("")}
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>
+        <p>進捗: ${progress}%</p>
+        <button onclick="deleteGoal('${goal.id}')">削除</button>
+        <button onclick="editGoal('${goal.id}')">編集</button>
+      `;
+      container.appendChild(div);
     }
-
-    div.innerHTML = `
-      <h3>${goal.title}</h3>
-      <p>${goal.description}</p>
-      <p>締切: ${goal.deadline || "未設定"}</p>
-      ${daysLeft}
-      <div class="subtasks">
-        ${goal.subtasks.map((sub, subIndex) => `
-          <label><input type="checkbox" onchange="toggleSubtask('${goal.id}', ${subIndex})" ${sub.done ? "checked" : ""}/> ${sub.text}</label>
-        `).join("")}
-      </div>
-      <div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>
-      <p>進捗: ${progress}%</p>
-      <button onclick="deleteGoal('${goal.id}')">削除</button>
-      <button onclick="editGoal('${goal.id}')">編集</button>
-    `;
-    container.appendChild(div);
   });
 }
 
@@ -1274,6 +1361,12 @@ document.addEventListener('DOMContentLoaded', () => {
   displayNotes();
   displayGoals();
   updateProgress();
+
+  // リマインダーチェック開始
+  if (!reminderIntervalSet) {
+    reminderIntervalSet = true;
+    setInterval(checkReminders, 1000);
+  }
 });
 
 // HTML のインライン event 用に window に関数を公開
