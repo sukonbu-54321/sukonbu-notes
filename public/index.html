@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>すこんぶの知識ノート</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    #app { display: none; }
+    #message { color: green; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <!-- ログイン画面 -->
+  <div id="auth-container">
+    <h2>ログイン / 新規登録</h2>
+    <input type="email" id="email" placeholder="メールアドレス"><br>
+    <input type="password" id="password" placeholder="パスワード"><br>
+    <button onclick="signUp()">新規登録</button>
+    <button onclick="login()">ログイン</button>
+    <div id="message"></div>
+  </div>
+
+  <!-- ログイン後画面 -->
+  <div id="app">
+  <h1>知識ノート</h1>
+
+  <!-- トグルボタンたち -->
+<div>
+  <span class="toggle-button" onclick="toggleForm('textForm')">📄 テキストノート追加</span>
+  <span class="toggle-button" onclick="toggleForm('imageForm')">🖼️ 画像ノート追加</span>
+  <span class="toggle-button" onclick="toggleForm('externalForm')">🔗 外部リンクノート追加</span>
+  <span class="toggle-button" onclick="toggleForm('currentTimeDisplay')">現在時刻</span>
+</div>
+
+<div id="currentTimeDisplay" class="clock-display"></div>
+
+  <!-- 通常ノート追加 -->
+  <section>
+    <div id="textForm" class="form-container">
+      <h2>📄 テキストノート追加</h2>
+    <input id="noteTitle" placeholder="タイトル" />
+    <textarea id="noteContent" class="text-input"placeholder="内容"></textarea>
+    <input id="noteTags" placeholder="タグ（カンマ区切り）" />
+    <input type="file" id="textImageInput" />
+    <input id="imageTitle" placeholder="画像タイトル" />
+    <input id="imageDesc" class="text-input"placeholder="画像説明文" />
+    <label><input type="checkbox" id="importantCheckbox"> 重要</label>
+    <button onclick="addNote()">追加</button>
+    </div>
+  </section>
+
+<div id="imageForm" class="form-container">
+  <h2>🖼️画像ノート追加</h2>
+<input type="text" id="imageTitleInput" placeholder="画像タイトル">
+<textarea id="imageDescInput" class="text-input"placeholder="画像の説明"></textarea>
+<input type="text" id="imageTags" placeholder="タグ (カンマ区切り)" />
+<input type="file" id="imageFileInput" accept="image/*">
+ <label><input type="checkbox" id="imageImportantCheckbox" />重要</label>
+<button onclick="addImageNote()">画像ノート追加</button>
+</div>
+
+  <!-- 外部リンクノート追加 -->
+  <section>
+       <div id="externalForm" class="form-container">
+    <h2>🔗 外部リンク保存</h2>
+    <input id="externalTitle" placeholder="タイトル" />
+    <input id="externalUrl" placeholder="リンク（https://...）" />
+    <input id="externalComment"class="text-input" placeholder="コメント" />
+    <input type="text" id="externalTags" placeholder="タグ (カンマ区切り)" /> 
+    <label><input type="checkbox" id="externalImportantCheckbox"> 重要</label>
+    <button onclick="saveExternalNote()">保存</button>
+    </div>
+  </section>
+
+  <div style="margin: 10px 0;">
+  <label for="noteProgress">重要ノートの進捗:</label>
+  <progress id="noteProgress" value="0" max="100">0%</progress>
+  <span id="noteProgressText">0%</span>
+</div>
+
+<!-- 🎯 目標トラッカー -->
+<section>
+  <h2>🎯 目標トラッカー</h2>
+    <button onclick="toggleGoalForm()">＋ 目標を追加</button>
+
+  <div id="goalForm" style="display: none; margin-top: 10px;">
+  <input id="goalTitle" placeholder="目標タイトル" />
+  <textarea id="goalDescription" class="text-input"placeholder="目標の詳細"></textarea>
+  <input id="goalDeadline" type="date" value="2025-08-20" />
+  <input id="goalSubtasks" placeholder="サブタスク（、区切り）" />
+  <button onclick="addGoal()">追加</button>
+  </div>
+
+  <div id="goalsContainer"></div>
+</section>
+
+  <!-- ノート一覧 -->
+  <section>
+    <h2>📋 ノート一覧</h2>
+    <input type="text" id="noteSearch" placeholder="ノート検索..." oninput="searchNotes()" />
+    <input type="text" id="tagSearchInput" placeholder="タグで検索（完全一致）" />
+    <button onclick="searchByTag()">タグ検索</button>
+    <button onclick="filterNotes(false)">全て表示</button>
+    <button onclick="filterNotes(true)">重要のみ</button>
+    <div>
+    <button onclick="displayNotes(false, null, 'title')">🔤 タイトル順で並び替え</button>
+    </div>
+    <div id="notesContainer"></div>
+  </section>
+
+  <!-- Web検索 -->
+  <section>
+    <h2>🌐 Web検索</h2>
+    <input type="text" id="webSearchInput" placeholder="調べたい内容..." />
+    <button onclick="performWebSearch()">Google検索</button>
+  </section>
+
+ <!-- カスタムポモドーロタイマー -->
+<section id="pomodoroTimer">
+  <h2>⏱ カスタムポモドーロタイマー</h2>
+
+  <div>
+    <label>作業時間（分）: <input type="number" id="workTime" value="25" min="1"></label>
+  </div>
+  <div>
+    <label>休憩時間（分）: <input type="number" id="breakTime" value="5" min="1"></label>
+  </div>
+
+  <h3 id="timerDisplay">25:00</h3>
+  <p id="timerStatus">休憩中</p>
+
+  <div class="time">
+  <button id="startPauseBtn">スタート</button>
+  <button id="resetBtn">リセット</button>
+  </div>
+
+  <audio id="workEndAudio" src="work_end.mp3"></audio>
+  <audio id="breakEndAudio" src="work_end.mp3"></audio>
+</section>
+
+<button onclick="logout()">ログアウト</button>
+    <script type="module" src="script.js"></script>
+  </div>
+</body>
+</html>

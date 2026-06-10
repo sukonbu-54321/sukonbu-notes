@@ -1,0 +1,251 @@
+/* ===== ダークテーマ色 ===== */
+:root {
+  --bg-color: #1e1e1e;
+  --card-bg: #2a2a2a;
+  --text-color: #e0e0e0;
+  --secondary-text: #a0a0a0;
+  --primary-color: #053a2d;      /* ボタン・プログレスバー */
+  --button-font-size: 14px;
+  --button-padding: 8px 12px;
+  --title-font-size: 20px;       /* タイトル文字サイズ */
+  --content-font-size: 16px;     /* 内容文字サイズ */
+  --url-font-size: 16px;         /* URL文字サイズ */
+  --url-color: #1a73e8;          /* URLリンク青 */
+}
+
+/* ===== 全体 ===== */
+body {
+  margin: 0;
+  padding: 16px;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-family: 'Arial', sans-serif;
+  text-align: center;
+}
+
+/* ===== カード ===== */
+.note, .goal, .timer-container {
+  background-color: var(--card-bg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.6);
+}
+
+/* ===== タイトル ===== */
+.note-title, .goal h3 {
+  font-size: var(--title-font-size);
+  font-weight: bold;
+  margin-bottom: 6px;
+  color: var(--text-color);
+}
+
+/* ===== コンテンツ ===== */
+.note-content, .goal p {
+  font-size: var(--content-font-size);
+  color: var(--text-color);
+  line-height: 1.5;
+}
+
+/* ===== URLリンク ===== */
+a {
+  color: var(--url-color);
+  font-size: var(--url-font-size);
+  word-break: break-word;
+  text-decoration: underline;
+}
+
+/* ===== ボタン ===== */
+button {
+  background-color: var(--primary-color);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: var(--button-padding);
+  font-size: var(--button-font-size);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+button:hover {
+  background-color: #0e886b;
+}
+
+/* ===== 入力欄 ===== */
+input, textarea, select {
+  width: 100%;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background-color: #3a3a3a;
+  color: var(--text-color);
+  box-sizing: border-box;
+  font-size: var(--content-font-size);
+}
+
+/* ===== 進捗バー ===== */
+progress {
+  width: 100%;
+  height: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.progress-bar {
+  width: 100%;
+  background-color: #3a3a3a;
+  border-radius: 8px;
+  height: 14px;
+  margin-top: 6px;
+}
+.progress-fill {
+  background-color: var(--primary-color);
+  height: 100%;
+  border-radius: 8px;
+}
+
+/* ===== サブタスク ===== */
+.subtasks label {
+  display: block;
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--secondary-text);
+}
+
+/* ===== タイマー ===== */
+.timer-container {
+  text-align: center;
+}
+#timerDisplay {
+  font-size: 32px;
+  font-weight: bold;
+  margin: 10px 0;
+}
+#timerStatus {
+  font-size: 16px;
+  margin-bottom: 10px;
+  color: var(--secondary-text);
+}
+
+/* ===== ノート追加や時刻表示のタブボタン ===== */
+.toggle-button {
+  display: inline-block;
+  background-color: var(--primary-color);
+  color: #fff;
+  padding: 12px 16px;
+  margin: 5px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+  transition: background-color 0.2s, transform 0.1s;
+}
+
+.toggle-button:hover {
+  background-color: #0e886b;
+}
+
+.toggle-button:active {
+  transform: scale(0.95); /* 押したときに縮む */
+}
+
+/* ===== レスポンシブ（スマホ対応） ===== */
+@media screen and (max-width: 600px) {
+  body {
+    padding: 10px;
+  }
+  .note, .goal, .timer-container {
+    padding: 10px;
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+  }
+  input, textarea, select {
+    font-size: 16px;
+  }
+  .note-title, .goal h3 {
+    font-size: 18px; /* タイトルもスマホで少し小さめに調整 */
+  }
+  a {
+    font-size: 17px;
+  }
+  .toggle-button {
+    display: block;      /* 縦に並べる */
+    width: 100%;         /* 横いっぱい */
+    font-size: 18px;     /* 少し大きめ */
+    padding: 16px;       /* タップしやすく */
+    margin: 8px 0;       /* ボタン間に余白 */
+  }
+}
+
+/* 共通のテキストエリア用スタイル */
+.text-input {
+  width: 100%;           /* 横幅いっぱい */
+  min-height: 80px;      /* 初期縦幅（大きめ） */
+  padding: 10px;         /* 内側余白 */
+  font-size: 16px;       /* 読みやすく */
+  box-sizing: border-box;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  resize: vertical;      /* ユーザーが縦方向に伸縮可能 */
+}
+
+/* スマホ対応：画面幅600px以下でフォント少し小さめ */
+@media screen and (max-width: 600px) {
+  .text-input {
+    font-size: 14px;
+    min-height: 100px;   /* スマホではさらに縦幅大きめ */
+  }
+}
+
+/* ===== 重要ノート ===== */
+.note.important {
+  border-left: 6px solid #ff5555;    /* 赤い強調線 */
+  background: #3a1e1e;               /* 少し赤みのある背景 */
+  position: relative;                /* バッジ用に必要 */
+  box-shadow: 0 0 10px rgba(255,85,85,0.4); /* 光らせる */
+}
+
+/* タイトル横にアイコンを付ける */
+.note.important .note-title::before {
+  content: "⭐ ";
+  color: #ff5555;
+  font-size: 1.1em;
+}
+
+/* バッジを右上に表示 */
+.note.important::after {
+  content: "重要";
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  background: #ff5555;
+  color: #fff;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.note.important {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0px rgba(255,0,0,0.6); }
+  50% { box-shadow: 0 0 10px rgba(255,0,0,0.8); }
+  100% { box-shadow: 0 0 0px rgba(255,0,0,0.6); }
+}
+
+/* ===== 初期は非表示にする（スマホでも安定） ===== */
+.form-container {
+  display: none;
+}
+
+.clock-display {
+  display: none;
+}
+.time {
+  margin-bottom: 15px;
+}
